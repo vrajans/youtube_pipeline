@@ -295,5 +295,38 @@
       "SQL",
       "Data Warehouse  ### HASHTAGS: #MicrosoftFabric #DataEngineering #AI #DataScience #MachineLearning  ### COMMUNITY_POLL:"
     ]
+  },
+  {
+    "id": "103da701",
+    "topic": "Microsoft Fabric End to End guide with practical real world business use case example",
+    "skill_path": "BI & Analytics",
+    "status": "scripted",
+    "format": "concept",
+    "target_length_min": 12,
+    "created_date": "2026-06-07",
+    "target_publish_date": "2026-06-11",
+    "publish_date": "",
+    "video_id": "",
+    "video_url": "",
+    "output_dir": "output\\Microsoft_Fabric_End_to_End_guide_with_practical_real_world_\\2026-06-07",
+    "notes": "",
+    "title": "10x Your Data Engineering Speed: Mastering Microsoft Fabric End to End",
+    "tags": [
+      "Microsoft Fabric",
+      "Data Engineering",
+      "AI",
+      "Power BI",
+      "SQL",
+      "Python",
+      "LLM",
+      "Agentic AI",
+      "Azure",
+      "Data Science",
+      "Machine Learning",
+      "Microsoft",
+      "Fabric",
+      "Data Analytics",
+      "Business Intelligence"
+    ]
   }
 ]

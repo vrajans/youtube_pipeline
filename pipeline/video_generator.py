@@ -499,23 +499,16 @@ def generate_tts_audio(narration: SlideNarration, output_dir: Path) -> float:
 def _build_slide_clip(narration: SlideNarration, output_path: Path) -> bool:
     """
     Combine a slide image + audio into a video clip using ffmpeg.
-    Adds a subtle Ken Burns zoom effect and fade-in/fade-out.
+    Simple version: no zoom effects for speed.
     """
     if not narration.image_path or not narration.audio_path:
         return False
 
     dur = max(narration.duration_sec + 0.5, 3.0)
 
-    # Ken Burns zoom: zoom from 1.0 to 1.05 over the clip duration
-    zoom_expr = (
-        f"zoompan=z='min(zoom+0.0003,1.05)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-        f":d={int(dur * FPS)}:s={VIDEO_W}x{VIDEO_H}:fps={FPS}"
-    )
-
-    # Fade in/out
-    fade_dur = min(0.5, dur / 4)
+    # Simple fade in/out (much faster than zoom effects)
+    fade_dur = 0.3
     vf = (
-        f"{zoom_expr},"
         f"fade=t=in:st=0:d={fade_dur},"
         f"fade=t=out:st={dur - fade_dur}:d={fade_dur}"
     )
@@ -734,8 +727,8 @@ def generate_video(
     output_path: Optional[Path] = None,
     next_topic: str = "",
     voice: str = DEFAULT_VOICE,
-    add_intro: bool = True,
-    add_outro: bool = True,
+    add_intro: bool = False,
+    add_outro: bool = False,
 ) -> VideoResult:
     """
     Generate a complete MP4 video from a script and slide deck.
