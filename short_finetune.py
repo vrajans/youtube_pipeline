@@ -29,6 +29,17 @@ GREENBG = "#0D1A0D"
 CARDBG  = "#1A1003"
 
 EP = "S2 . E3"
+
+NARRATIONS = [
+    'Everyone says fine-tune your model. Most teams do it at the wrong time. Here is how to know when.',
+    'Fine-tuning bakes knowledge into model weights. It changes how the model thinks, not what it can look up.',
+    'RAG gives the model facts at runtime. Fine-tuning changes its behaviour and style. These solve different problems.',
+    'Fine-tune when you need a specific format, tone, or reasoning pattern. Not to add new knowledge. Never for that.',
+    'Do not fine-tune first. Try prompting. Then RAG. Fine-tuning is the last resort, not the first move.',
+    'The real cost: labelled data, compute, evaluation, and retraining every time your data changes. That adds up fast.',
+    'Stop fine-tuning first. Start with prompts and RAG. Then fine-tune only if both fall short. Follow for more.',
+]
+
 CH = "Data & AI with Varath"
 
 W  = ru.W   # 1080
@@ -238,9 +249,73 @@ def s7_cta():
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
+
+
+def build_video(output_dir=None) -> "pathlib.Path":
+    """
+    Full MP4 pipeline: slides → TTS → Ken Burns → captions → MP4.
+    Mirrors the S1 build pattern using build_short_engine.
+    Returns Path to the finished .mp4 file.
+    """
+    import pathlib as _pl, shutil as _sh
+    from pipeline.build_engine import ShortConfig, build_short as build_short_engine
+
+    _root = _pl.Path(__file__).parent
+    out_dir = _pl.Path(output_dir) if output_dir else _root / "output" / 'finetune'
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Wrap each S2 slide fn (no-arg) into (out: Path) -> Path for build_engine
+    def _wrap(slide_fn):
+        def _render(out: _pl.Path) -> _pl.Path:
+            default_path = slide_fn()   # renders to slides_dir/sN_name.png
+            _sh.copy(str(default_path), str(out))
+            return out
+        _render.__name__ = slide_fn.__name__
+        return _render
+
+    cfg = ShortConfig(
+        title      = 'Fine-Tuning vs RAG: Which One Should You Use?',
+        output_dir = out_dir,
+        narrations = NARRATIONS,
+        slides     = [_wrap(s1_hook), _wrap(s2_what), _wrap(s3_rag_vs), _wrap(s4_when_ft), _wrap(s5_dont), _wrap(s6_cost), _wrap(s7_cta)],
+        accent     = '#FF9800',
+        series_id  = 'S2',
+        episode    = 3,
+        voice      = "en-IN-PrabhatNeural",
+        rate       = "+12%",
+        volume     = "+15%",
+        pitch      = "-2Hz",
+        ken_burns  = True,
+        sfx        = True,
+        captions   = True,
+        kinetic    = True,
+        music      = True,
+        seo        = True,
+    )
+    return build_short_engine(cfg)
+
+
+def build_slides() -> list:
+    """Build all 7 slides and return list of output PNG paths."""
+    import pathlib as _pl
+    out_dir = _pl.Path(__file__).parent / "slides_finetune"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    paths = []
+    paths.append(s1_hook())
+    paths.append(s2_what())
+    paths.append(s3_rag_vs())
+    paths.append(s4_when_ft())
+    paths.append(s5_dont())
+    paths.append(s6_cost())
+    paths.append(s7_cta())
+    return [p for p in paths if p is not None]
+
+
 if __name__ == "__main__":
-    slides = [s1_hook, s2_what, s3_rag_vs, s4_when_ft, s5_dont, s6_cost, s7_cta]
-    for fn in slides:
-        p = fn()
-        print(f"  {p}")
-    print("All 7 slides done.")
+    from pipeline.orchestrator import run_pipeline
+    result = run_pipeline(
+        topic="Fine-Tuning vs RAG: Which Should You Use?",
+        slide_script="short_finetune.py",
+    )
+    if not result.qa_passed:
+        import sys; sys.exit(1)

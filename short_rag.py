@@ -234,9 +234,73 @@ def s7_cta():
     return _save(fig, "s7_cta.png")
 
 
+
+
+def build_video(output_dir=None) -> "pathlib.Path":
+    """
+    Full MP4 pipeline: slides → TTS → Ken Burns → captions → MP4.
+    Mirrors the S1 build pattern using build_short_engine.
+    Returns Path to the finished .mp4 file.
+    """
+    import pathlib as _pl, shutil as _sh
+    from pipeline.build_engine import ShortConfig, build_short as build_short_engine
+
+    _root = _pl.Path(__file__).parent
+    out_dir = _pl.Path(output_dir) if output_dir else _root / "output" / 'rag'
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Wrap each S2 slide fn (no-arg) into (out: Path) -> Path for build_engine
+    def _wrap(slide_fn):
+        def _render(out: _pl.Path) -> _pl.Path:
+            default_path = slide_fn()   # renders to slides_dir/sN_name.png
+            _sh.copy(str(default_path), str(out))
+            return out
+        _render.__name__ = slide_fn.__name__
+        return _render
+
+    cfg = ShortConfig(
+        title      = 'RAG: Why Your AI Chatbot Gives Wrong Answers',
+        output_dir = out_dir,
+        narrations = NARRATIONS,
+        slides     = [_wrap(s1_hook), _wrap(s2_problem), _wrap(s3_what_is_rag), _wrap(s4_in_practice), _wrap(s5_mistakes), _wrap(s6_rag_vs_ft), _wrap(s7_cta)],
+        accent     = '#00BCD4',
+        series_id  = 'S2',
+        episode    = 2,
+        voice      = "en-IN-PrabhatNeural",
+        rate       = "+12%",
+        volume     = "+15%",
+        pitch      = "-2Hz",
+        ken_burns  = True,
+        sfx        = True,
+        captions   = True,
+        kinetic    = True,
+        music      = True,
+        seo        = True,
+    )
+    return build_short_engine(cfg)
+
+
+def build_slides() -> list:
+    """Build all 7 slides and return list of output PNG paths."""
+    import pathlib as _pl
+    out_dir = _pl.Path(__file__).parent / "slides_rag"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    paths = []
+    paths.append(s1_hook())
+    paths.append(s2_problem())
+    paths.append(s3_what_is_rag())
+    paths.append(s4_in_practice())
+    paths.append(s5_mistakes())
+    paths.append(s6_rag_vs_ft())
+    paths.append(s7_cta())
+    return [p for p in paths if p is not None]
+
+
 if __name__ == "__main__":
-    slides = [s1_hook, s2_problem, s3_what_is_rag, s4_in_practice, s5_mistakes, s6_rag_vs_ft, s7_cta]
-    for fn in slides:
-        p = fn()
-        print(f"  {p}")
-    print("All 7 slides done.")
+    from pipeline.orchestrator import run_pipeline
+    result = run_pipeline(
+        topic="RAG: Retrieval Augmented Generation Explained",
+        slide_script="short_rag.py",
+    )
+    if not result.qa_passed:
+        import sys; sys.exit(1)

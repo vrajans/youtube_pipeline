@@ -32,7 +32,7 @@ st.markdown("""<div class="main-header">
 </div>""", unsafe_allow_html=True)
 
 page = st.sidebar.selectbox("Navigation", [
-    "🏠 Dashboard", "🎬 Generate Video", "📅 Content Calendar",
+    "🏠 Dashboard", "📱 Shorts Pipeline", "🎬 Generate Video", "📅 Content Calendar",
     "⚡ Weekly Batch", "✂️ Shorts Clipper", "⚙️ Settings"])
 
 
@@ -91,6 +91,228 @@ if page == "🏠 Dashboard":
                 st.success(f"Added: {q_topic}")
                 st.session_state["quick_add"] = False
                 st.rerun()
+
+
+# ── SHORTS PIPELINE ───────────────────────────────────────────────────────────
+elif page == "📱 Shorts Pipeline":
+    st.header("📱 YouTube Shorts — Agent Pipeline")
+    st.caption("Research → Script → QA Gate → Slides. All 4 agents run for every build.")
+
+    KNOWN_SHORTS = {
+        "🤖 S2E1 — AI Agents":           ("AI Agents: What They Actually Do vs the Hype",                 "short_ai_agents.py",   "slides_ai_agents"),
+        "🔍 S2E2 — RAG":                 ("RAG: Why Your AI Chatbot Gives Wrong Answers",                 "short_rag.py",         "slides_rag"),
+        "🎯 S2E3 — Fine-Tuning":         ("Fine-Tuning vs RAG: Which One Should You Use?",                "short_finetune.py",    "slides_finetune"),
+        "🧠 S2E4 — Context Engineering": ("Context Engineering vs Prompt Engineering",                    "short_context_eng.py", "slides_context_eng"),
+    }
+
+    st.markdown("#### Topic")
+    col_sel, col_custom = st.columns([1, 1])
+    short_sel   = col_sel.selectbox("Known short", ["(new topic)"] + list(KNOWN_SHORTS.keys()))
+    custom_topic = col_custom.text_input("Or enter new topic", placeholder="e.g. Vector Databases in Production")
+
+    if short_sel != "(new topic)":
+        default_topic, slide_script, slides_dir = KNOWN_SHORTS[short_sel]
+        topic_to_use = default_topic
+        st.info(f"**Topic:** {topic_to_use}")
+    elif custom_topic.strip():
+        topic_to_use = custom_topic.strip()
+        slide_script = None
+        slides_dir   = None
+    else:
+        topic_to_use = None
+        slide_script = None
+        slides_dir   = None
+
+    col_opt1, col_opt2, col_opt3 = st.columns(3)
+    skip_research = col_opt1.checkbox("Skip research agent", value=True,
+                                      help="Uses the topic directly; uncheck to run real-time trend search")
+    dry_run_only  = col_opt2.checkbox("QA only (skip slides)",
+                                      help="Runs all 3 text agents but skips slide rendering")
+    build_video   = col_opt3.checkbox("Build MP4 video", value=True,
+                                      help="Runs TTS + Ken Burns + captions → final .mp4 (needs ffmpeg)")
+
+    run_clicked = st.button("🚀 Run Agent Pipeline", disabled=(not topic_to_use), use_container_width=True)
+
+    if run_clicked and topic_to_use:
+        root_dir = Path(__file__).parent
+
+        # ── STEP 1: Research ─────────────────────────────────────────────────
+        st.markdown("---")
+        st.subheader("Step 1 — Research Agent")
+
+        if skip_research:
+            st.success(f"✓ Skipped — using topic directly")
+            final_topic      = topic_to_use
+            research_context = f"Topic: {topic_to_use}"
+        else:
+            with st.spinner("Searching Reddit, HackerNews, DuckDuckGo for trending AI topics…"):
+                try:
+                    from pipeline.research_agent import ResearchAgent
+                    res    = ResearchAgent().run()
+                    top    = res.top_topic()
+                    final_topic      = top.title if top else topic_to_use
+                    research_context = (
+                        f"Topic: {top.title}\nHook angle: {top.hook_angle}\n"
+                        f"Evidence: {'; '.join(top.evidence)}" if top
+                        else f"Topic: {topic_to_use}"
+                    )
+                    if top:
+                        st.success(f"✓ Top trending topic found: **{top.title}**")
+                        with st.expander("All topics found"):
+                            for i, t in enumerate(res.topics[:5], 1):
+                                st.markdown(f"**{i}.** {t.title} *(score: {t.score.composite:.1f})*")
+                    else:
+                        st.warning("No topics returned — using provided topic.")
+                        final_topic = topic_to_use
+                except Exception as e:
+                    st.warning(f"Research error: {e} — continuing with provided topic.")
+                    final_topic      = topic_to_use
+                    research_context = f"Topic: {topic_to_use}"
+
+        # ── STEP 2: Script Agent ─────────────────────────────────────────────
+        st.markdown("---")
+        st.subheader("Step 2 — Script Agent")
+
+        narrations = []
+        with st.spinner("Generating 7 slide narrations…"):
+            try:
+                from pipeline.script_generator import generate_script
+                sr   = generate_script(topic=final_topic, video_length=60)
+                # Parse lines: drop headers, keep content lines ≥ 15 chars
+                lines = [l.strip() for l in sr.full_script.split("\n")
+                         if l.strip() and not l.startswith("=")
+                         and not l.upper().startswith(("VIDEO SCRIPT","TITLE","TARGET","HOOK","CONCEPT","DEMO","BUSINESS","CTA","##","---"))
+                         and len(l.strip()) >= 15]
+                narrations = lines[:7]
+                if len(narrations) < 4:
+                    # Fallback: split full script into chunks
+                    words = sr.full_script.split()
+                    chunk = max(1, len(words) // 7)
+                    narrations = [" ".join(words[i*chunk:(i+1)*chunk]) for i in range(7)]
+                word_count = sum(len(n.split()) for n in narrations)
+                st.success(f"✓ {len(narrations)} narrations generated — {word_count} words total")
+                with st.expander("View narrations"):
+                    for i, n in enumerate(narrations, 1):
+                        st.markdown(f"**Slide {i}:** {n}")
+            except Exception as e:
+                st.error(f"Script agent error: {e}")
+                st.stop()
+
+        # ── STEP 3: QA Gate ──────────────────────────────────────────────────
+        st.markdown("---")
+        st.subheader("Step 3 — QA Gate")
+
+        qa_passed = False
+        with st.spinner("Checking word count, hook quality, factual accuracy…"):
+            try:
+                from pipeline.qa_agent import QAAgent, ScriptInput
+                qa_input  = ScriptInput(title=final_topic, narrations=narrations)
+                qa_report = QAAgent().run(qa_input)
+
+                m1, m2, m3, m4 = st.columns(4)
+                m1.metric("Overall Score",  f"{qa_report.overall_score}/10")
+                m2.metric("Hook Score",     f"{qa_report.hook_score}/10")
+                m3.metric("Accuracy Score", f"{qa_report.accuracy_score}/10")
+                m4.metric("Word Count",     f"{qa_report.word_count}/130",
+                          delta=f"{130 - qa_report.word_count} to spare" if qa_report.word_count <= 130 else f"{qa_report.word_count - 130} over limit",
+                          delta_color="normal" if qa_report.word_count <= 130 else "inverse")
+
+                if qa_report.passed:
+                    st.success("✅ QA PASSED — script approved for slide generation")
+                    qa_passed = True
+                else:
+                    st.error("❌ QA FAILED — pipeline stopped. Revise script and retry.")
+                    for issue in qa_report.fail_issues:
+                        st.error(f"  • {issue.check}: {issue.message}")
+                        if issue.suggestion:
+                            st.info(f"    Suggestion: {issue.suggestion}")
+
+                if qa_report.llm_feedback:
+                    with st.expander("LLM Feedback"):
+                        st.markdown(qa_report.llm_feedback)
+            except Exception as e:
+                st.error(f"QA agent error: {e}")
+                st.stop()
+
+        # ── STEP 4: Slides + Video ───────────────────────────────────────────
+        if qa_passed and not dry_run_only:
+            st.markdown("---")
+            st.subheader("Step 4 — Slide Builder")
+
+            if not slide_script:
+                st.warning("No slide script mapped for this topic. Select a known short from the dropdown to build slides.")
+            else:
+                import importlib.util as _ilu, traceback as _tb
+
+                with st.spinner(f"Building 7 slides with {slide_script}…"):
+                    try:
+                        spec = _ilu.spec_from_file_location("_slide_mod", str(root_dir / slide_script))
+                        mod  = _ilu.module_from_spec(spec)
+                        mod.__file__ = str(root_dir / slide_script)
+                        spec.loader.exec_module(mod)
+                        pngs = mod.build_slides()
+                        valid_pngs = [p for p in pngs if Path(p).exists()]
+                        st.success(f"✅ {len(valid_pngs)} slides built")
+
+                        # Show slides in rows of 4
+                        cols_per_row = 4
+                        for row_start in range(0, len(valid_pngs), cols_per_row):
+                            row = valid_pngs[row_start:row_start + cols_per_row]
+                            cols = st.columns(len(row))
+                            for col, png_path in zip(cols, row):
+                                with col:
+                                    st.image(str(png_path), caption=Path(png_path).stem, use_column_width=True)
+
+                        # Slides zip download
+                        buf = BytesIO()
+                        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                            for p in valid_pngs:
+                                zf.write(p, Path(p).name)
+                        st.download_button("⬇️ Download Slides (.zip)", data=buf.getvalue(),
+                                           file_name=f"{slides_dir}_slides.zip",
+                                           mime="application/zip", use_container_width=True)
+                    except Exception as e:
+                        st.error(f"Slide build error: {e}")
+                        with st.expander("Traceback"):
+                            st.code(_tb.format_exc())
+
+                # ── MP4 Video ─────────────────────────────────────────────────
+                if build_video:
+                    st.markdown("---")
+                    st.subheader("Step 4b — MP4 Video (TTS + Ken Burns + Captions)")
+                    from pipeline.utils import ffmpeg_available
+                    if not ffmpeg_available():
+                        st.error("ffmpeg not found. Install: `winget install Gyan.FFmpeg` then restart the app.")
+                    else:
+                        with st.spinner("Generating TTS audio, Ken Burns motion, captions → MP4… (1–3 min)"):
+                            try:
+                                spec2 = _ilu.spec_from_file_location("_slide_mod_v", str(root_dir / slide_script))
+                                mod2  = _ilu.module_from_spec(spec2)
+                                mod2.__file__ = str(root_dir / slide_script)
+                                spec2.loader.exec_module(mod2)
+                                mp4_path = mod2.build_video()
+
+                                if mp4_path and Path(mp4_path).exists():
+                                    st.success(f"✅ Video ready: {Path(mp4_path).name}")
+                                    st.video(str(mp4_path))
+                                    with open(mp4_path, "rb") as vf:
+                                        st.download_button(
+                                            "⬇️ Download MP4",
+                                            data=vf,
+                                            file_name=Path(mp4_path).name,
+                                            mime="video/mp4",
+                                            use_container_width=True,
+                                        )
+                                else:
+                                    st.warning("Video build returned no file. Check terminal for errors.")
+                            except Exception as e:
+                                st.error(f"Video build error: {e}")
+                                with st.expander("Traceback"):
+                                    st.code(_tb.format_exc())
+
+        elif qa_passed and dry_run_only:
+            st.info("Dry-run mode — QA passed ✅. Uncheck 'QA only' to render the 7 slides and video.")
+
 
 
 # ── GENERATE VIDEO ────────────────────────────────────────────────────────────

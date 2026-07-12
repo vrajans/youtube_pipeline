@@ -31,6 +31,10 @@ output/
 *.png
 *.txt
 
+# Node.js
+node_modules/
+**/node_modules/
+
 # OS
 .DS_Store
 Thumbs.db

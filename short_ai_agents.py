@@ -268,10 +268,183 @@ def s7_cta():
     return _save(fig, "s7_cta.png")
 
 
+
+
+
+def export_remotion_json(audio_path: str = "") -> "pathlib.Path":
+    """
+    Export slide_data.json for the Remotion renderer.
+    Returns path to the written JSON file.
+    """
+    import pathlib as _pl
+    import sys as _sys
+    _sys.path.insert(0, str(_pl.Path(__file__).parent / "pipeline"))
+    from pipeline.remotion_exporter import (
+        RemotionExporter, ShortData, SlideData,
+        PillData, CardData, StepData,
+    )
+
+    data = ShortData(
+        title      = "AI Agents: What They Actually Do vs the Hype",
+        series     = "S2", episode = 1,
+        accent     = "#5C6BC0", bg = "#060814",
+        channel    = "Data & AI with Varath",
+        fps        = 30,
+        audio_path = audio_path or "public/audio/combined.mp3",
+        slides     = [
+            SlideData(
+                id=1, type="hook",
+                start_frame=0, duration_frames=90,
+                narration=NARRATIONS[0],
+                heading="EVERYONE IS BUILDING", subheading="AI AGENTS.",
+                pills=[
+                    PillData("HYPE: Replace all jobs.",   "purple"),
+                    PillData("TRUTH: A loop plus tools.", "green"),
+                ],
+                tagline="Here is what a REAL agent does.",
+            ),
+            SlideData(
+                id=2, type="flow_steps",
+                start_frame=90, duration_frames=90,
+                narration=NARRATIONS[1],
+                heading="AN AGENT IS A LOOP",
+                steps=[
+                    StepData("1. READ GOAL",   "What needs to be done?",     "#5C6BC0"),
+                    StepData("2. PICK TOOL",   "Which tool fits this step?", "#CE93D8"),
+                    StepData("3. RUN TOOL",    "Execute. Get the result.",   "#69F0AE"),
+                    StepData("4. READ RESULT", "Did it work? Next step.",    "#F0883E"),
+                ],
+                repeat_label="REPEAT until done",
+            ),
+            SlideData(
+                id=3, type="cards",
+                start_frame=180, duration_frames=90,
+                narration=NARRATIONS[2],
+                heading="THE TOOLS MAKE IT|POWERFUL.",
+                cards=[
+                    CardData("SEARCH",   "Web, docs, internal knowledge base.", "#29B6F6"),
+                    CardData("FILE OPS", "Read, write, create any file.",       "#69F0AE"),
+                    CardData("DATABASE", "SQL, NoSQL, vector stores.",          "#FFD54F"),
+                    CardData("API CALL", "Any external service, on demand.",    "#CE93D8"),
+                ],
+                tagline="Model decides which tool and when.",
+            ),
+            SlideData(
+                id=4, type="impact",
+                start_frame=270, duration_frames=90,
+                narration=NARRATIONS[3],
+                heading="THE HARD PART", subheading="is not the model.",
+                impact_lines=["It is", "RELIABILITY."],
+                cards=[
+                    CardData("INFINITE LOOPS",      "Loops same tool until token limit.", "#EF5350"),
+                    CardData("HALLUCINATED OUTPUT", "Tool error? Agent invents result.",  "#FFD54F"),
+                    CardData("SILENT FAILURES",     "Fails at step 3. Agent continues.", "#CE93D8"),
+                ],
+            ),
+            SlideData(
+                id=5, type="cards",
+                start_frame=360, duration_frames=90,
+                narration=NARRATIONS[4],
+                heading="PRODUCTION AGENTS",
+                subheading="need guardrails.",
+                cards=[
+                    CardData("MAX STEPS",         "Cap at N. Stop and report back.",    "#69F0AE"),
+                    CardData("RETRY LOGIC",       "Fail? Retry 3x. Log errors always.", "#FFD54F"),
+                    CardData("HUMAN CHECKPOINTS", "Pause for human approval first.",    "#CE93D8"),
+                ],
+                warning_card=CardData("WITHOUT THESE", "Silent breakage at 3am.", "#EF5350", "#1A0505"),
+            ),
+            SlideData(
+                id=6, type="comparison",
+                start_frame=450, duration_frames=90,
+                narration=NARRATIONS[5],
+                heading="THE REAL PICTURE",
+                left_card  = CardData("THE HYPE SAYS", "Agents replace workers. Full automation.",         "#CE93D8", "#1A0A2E"),
+                right_card = CardData("THE TRUTH IS",  "Agents replace repetitive steps. Humans guard.", "#69F0AE", "#0A1A0A"),
+                vs_label   = "VS",
+                tagline    = "The guardrail builder still wins.",
+            ),
+            SlideData(
+                id=7, type="cta",
+                start_frame=540, duration_frames=90,
+                narration  = NARRATIONS[6],
+                stop_card  = CardData("STOP ASKING",  "Will AI replace me?",                   "#EF5350"),
+                start_card = CardData("START ASKING", "Which task can I give to an agent?",    "#69F0AE"),
+                action_card= CardData("YOUR ACTION NOW","Comment one task you would automate.","#5C6BC0"),
+                channel_tag= "Follow: Data & AI with Varath",
+            ),
+        ],
+    )
+
+    exporter = RemotionExporter(data)
+    return exporter.export()
+
+
+def build_video(output_dir=None) -> "pathlib.Path":
+    """
+    Full MP4 pipeline: slides → TTS → Ken Burns → captions → MP4.
+    Mirrors the S1 build pattern using build_short_engine.
+    Returns Path to the finished .mp4 file.
+    """
+    import pathlib as _pl, shutil as _sh
+    from pipeline.build_engine import ShortConfig, build_short as build_short_engine
+
+    _root = _pl.Path(__file__).parent
+    out_dir = _pl.Path(output_dir) if output_dir else _root / "output" / 'ai_agents'
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Wrap each S2 slide fn (no-arg) into (out: Path) -> Path for build_engine
+    def _wrap(slide_fn):
+        def _render(out: _pl.Path) -> _pl.Path:
+            default_path = slide_fn()   # renders to slides_dir/sN_name.png
+            _sh.copy(str(default_path), str(out))
+            return out
+        _render.__name__ = slide_fn.__name__
+        return _render
+
+    cfg = ShortConfig(
+        title      = 'AI Agents: What They Actually Do vs the Hype',
+        output_dir = out_dir,
+        narrations = NARRATIONS,
+        slides     = [_wrap(s1_hook), _wrap(s2_the_loop), _wrap(s3_tools), _wrap(s4_hard_part), _wrap(s5_guardrails), _wrap(s6_punchline), _wrap(s7_cta)],
+        accent     = '#5C6BC0',
+        series_id  = 'S2',
+        episode    = 1,
+        voice      = "en-IN-PrabhatNeural",
+        rate       = "+12%",
+        volume     = "+15%",
+        pitch      = "-2Hz",
+        ken_burns  = True,
+        sfx        = True,
+        captions   = True,
+        kinetic    = True,
+        music      = True,
+        seo        = True,
+    )
+    return build_short_engine(cfg)
+
+
+def build_slides() -> list:
+    """Build all 7 slides and return list of output PNG paths."""
+    import pathlib as _pl
+    out_dir = _pl.Path(__file__).parent / "slides_ai_agents"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    paths = []
+    paths.append(s1_hook())
+    paths.append(s2_the_loop())
+    paths.append(s3_tools())
+    paths.append(s4_hard_part())
+    paths.append(s5_guardrails())
+    paths.append(s6_punchline())
+    paths.append(s7_cta())
+    return [p for p in paths if p is not None]
+
+
 if __name__ == "__main__":
-    slides = [s1_hook, s2_the_loop, s3_tools, s4_hard_part,
-              s5_guardrails, s6_punchline, s7_cta]
-    for fn in slides:
-        p = fn()
-        print(f"  {p}")
-    print("All 7 slides done.")
+    from pipeline.orchestrator import run_pipeline
+    result = run_pipeline(
+        topic="AI Agents: What They Actually Do vs the Hype",
+        slide_script="short_ai_agents.py",
+    )
+    if not result.qa_passed:
+        import sys; sys.exit(1)
