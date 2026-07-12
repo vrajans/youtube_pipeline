@@ -1,0 +1,11 @@
+{
+  "name": "youtube-pipeline",
+  "private": true,
+  "workspaces": [
+    "remotion"
+  ],
+  "scripts": {
+    "start": "npm --prefix remotion run start",
+    "render": "npm --prefix remotion run render"
+  }
+}
