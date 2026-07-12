@@ -116,11 +116,28 @@ elif page == "🎬 Generate Video":
         voice      = col7.selectbox("TTS Voice",
                         ["male_indian","female_indian","male_us","female_us","male_uk"],
                         help="male_indian = en-IN-PrabhatNeural (Indian English, recommended)")
+
+        st.markdown("**🎥 Screen Recording (optional)** — replaces the code slide with your real demo")
+        st.caption("Record your demo in OBS Studio (free), save as .mp4, then paste the path below.")
+        screen_rec_path = st.text_input(
+            "Screen recording file path",
+            placeholder="C:/Recordings/fabric_demo.mp4",
+            help="Leave blank to use the auto-generated code slide instead.",
+        )
+
         submitted = st.form_submit_button("🚀 Generate", use_container_width=True)
 
     if submitted and topic:
-        if not cfg.ANTHROPIC_API_KEY:
-            st.error("ANTHROPIC_API_KEY not set. Add it to your .env file and restart.")
+        # Check whichever provider is configured — not necessarily Claude
+        from pipeline import llm_client as _lc
+        _status = _lc.provider_status()
+        _provider = cfg.LLM_PROVIDER.lower()
+        _ready = _status.get(_provider, False)
+        if not _ready:
+            st.error(
+                f"LLM provider **{_provider}** is not configured or not reachable. "
+                f"Check your `.env` file and make sure the API key is set for `LLM_PROVIDER={_provider}`."
+            )
         else:
             out_dir = cfg.OUTPUT_DIR / slug(topic) / str(date.today())
             out_dir.mkdir(parents=True, exist_ok=True)
@@ -184,11 +201,13 @@ elif page == "🎬 Generate Video":
                         status_text.info("🎬 Generating video — this takes 2-5 minutes...")
                         os.environ["TTS_VOICE"] = voice
                         from pipeline.video_generator import generate_video as gen_vid
+                        rec_path = Path(screen_rec_path.strip()) if screen_rec_path.strip() else None
                         video_result = gen_vid(
                             script=script,
                             pptx_path=slides_path,
                             output_path=out_dir / f"{slug(topic)}_video.mp4",
                             voice=voice,
+                            screen_recording=rec_path,
                         )
                         if video_result is None:
                             st.warning("Video generation returned no result. Check the terminal for errors.")
@@ -454,6 +473,30 @@ elif page == "⚙️ Settings":
             lines = [f"{k}={v}" for k,v in existing.items()]
             env_path.write_text("\n".join(lines), encoding="utf-8")
             st.success("Settings saved! Restart the app to apply changes.")
+
+    st.markdown("---")
+    st.subheader("Free B-roll (Pexels)")
+    st.caption("Pexels provides free stock video for your B-roll transitions. Get a free API key at pexels.com/api")
+    pexels_key = os.getenv("PEXELS_API_KEY", "")
+    col_px1, col_px2 = st.columns([2, 1])
+    pexels_input = col_px1.text_input(
+        "PEXELS_API_KEY",
+        type="password",
+        value="set" if pexels_key else "",
+        placeholder="Paste your free Pexels API key",
+    )
+    col_px2.markdown("<br>", unsafe_allow_html=True)
+    if col_px2.button("Save Pexels Key"):
+        if pexels_input and pexels_input != "set":
+            env_path = Path(".env")
+            lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
+            lines = [l for l in lines if not l.startswith("PEXELS_API_KEY")]
+            lines.append(f"PEXELS_API_KEY={pexels_input}")
+            env_path.write_text("\n".join(lines), encoding="utf-8")
+            st.success("Pexels key saved — restart app to apply.")
+    if not pexels_key:
+        st.info("Without a Pexels key, B-roll is skipped and slides are used throughout. "
+                "The key is completely free — no credit card needed.")
 
     st.markdown("---")
     st.subheader("System Status")

@@ -13,7 +13,8 @@ load_dotenv(Path(__file__).parent.parent / ".env")
 class Config:
     # API keys
     ANTHROPIC_API_KEY: str = os.getenv("ANTHROPIC_API_KEY", "")
-    YOUTUBE_API_KEY: str = os.getenv("YOUTUBE_API_KEY", "")
+    YOUTUBE_API_KEY: str   = os.getenv("YOUTUBE_API_KEY", "")
+    PEXELS_API_KEY: str    = os.getenv("PEXELS_API_KEY", "")   # free at pexels.com/api
 
     # Channel identity
     CHANNEL_NAME: str = os.getenv("CHANNEL_NAME", "Data & AI with Varath")
