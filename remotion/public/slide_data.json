@@ -1,0 +1,204 @@
+{
+  "data": {
+    "title": "different transformation capabilities of power query in power bi",
+    "series": "PBI",
+    "episode": 4,
+    "accent": "#F2C811",
+    "bg": "#0A0900",
+    "channel": "Data & AI with Varath",
+    "fps": 30,
+    "audio_path": "audio/combined.mp3",
+    "slides": [
+      {
+        "id": 1,
+        "type": "hook",
+        "start_frame": 0,
+        "duration_frames": 182,
+        "narration": "Power Query in Power BI automates data cleaning, freeing users from manual tasks.",
+        "heading": "POWER QUERY",
+        "subheading": "Automates data cleaning",
+        "pills": [
+          {
+            "label": "MYTH: Manual tasks",
+            "color": "purple"
+          },
+          {
+            "label": "TRUTH: Automated",
+            "color": "green"
+          }
+        ],
+        "tagline": "Transform data easily."
+      },
+      {
+        "id": 2,
+        "type": "flow_steps",
+        "start_frame": 182,
+        "duration_frames": 197,
+        "narration": "Power Query's Merge function combines tables from different sources, enabling easy data integration.",
+        "heading": "HOW IT WORKS",
+        "steps": [
+          {
+            "title": "1. MERGE TABLES",
+            "body": "Combine data",
+            "color": "#5C6BC0"
+          },
+          {
+            "title": "2. PIVOT DATA",
+            "body": "Rotate rows",
+            "color": "#CE93D8"
+          },
+          {
+            "title": "3. GROUP DATA",
+            "body": "Summarize data",
+            "color": "#69F0AE"
+          },
+          {
+            "title": "4. UNPIVOT DATA",
+            "body": "Simplify data",
+            "color": "#F0883E"
+          }
+        ],
+        "repeat_label": "Data transformation cycle"
+      },
+      {
+        "id": 3,
+        "type": "cards",
+        "start_frame": 379,
+        "duration_frames": 178,
+        "narration": "The Pivot function rotates data from rows to columns, simplifying data visualization.",
+        "heading": "KEY FEATURES",
+        "subheading": "Power Query capabilities",
+        "cards": [
+          {
+            "title": "MERGE",
+            "body": "Combine tables",
+            "color": "#29B6F6"
+          },
+          {
+            "title": "PIVOT",
+            "body": "Rotate data",
+            "color": "#69F0AE"
+          },
+          {
+            "title": "GROUP BY",
+            "body": "Summarize data",
+            "color": "#FFD54F"
+          },
+          {
+            "title": "UNPIVOT",
+            "body": "Simplify data",
+            "color": "#CE93D8"
+          }
+        ],
+        "tagline": "Transform data with ease."
+      },
+      {
+        "id": 4,
+        "type": "impact",
+        "start_frame": 557,
+        "duration_frames": 157,
+        "narration": "Group By and Aggregate functions in Power Query enable data summarization.",
+        "heading": "THE PROBLEM",
+        "subheading": "Manual data cleaning",
+        "impact_lines": [
+          "It is",
+          "TIME-CONSUMING"
+        ],
+        "cards": [
+          {
+            "title": "MANUAL ERRORS",
+            "body": "Inaccurate data",
+            "color": "#EF5350"
+          },
+          {
+            "title": "DATA INCONSISTENCY",
+            "body": "Inconsistent data",
+            "color": "#FFD54F"
+          },
+          {
+            "title": "LOW PRODUCTIVITY",
+            "body": "Wasted time",
+            "color": "#CE93D8"
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "type": "cards",
+        "start_frame": 714,
+        "duration_frames": 161,
+        "narration": "Power Query's Unpivot function handles complex data structures with ease.",
+        "heading": "SOLUTIONS",
+        "subheading": "Power Query benefits",
+        "cards": [
+          {
+            "title": "AUTOMATED CLEANING",
+            "body": "Faster data",
+            "color": "#29B6F6"
+          },
+          {
+            "title": "DATA INTEGRATION",
+            "body": "Combined data",
+            "color": "#69F0AE"
+          },
+          {
+            "title": "IMPROVED PRODUCTIVITY",
+            "body": "More efficient",
+            "color": "#FFD54F"
+          },
+          {
+            "title": "ENHANCED ANALYSIS",
+            "body": "Better insights",
+            "color": "#CE93D8"
+          }
+        ],
+        "tagline": "Solve data problems easily."
+      },
+      {
+        "id": 6,
+        "type": "comparison",
+        "start_frame": 875,
+        "duration_frames": 197,
+        "narration": "Old way: manual data cleaning and formatting, New way: Power Query's automated transformations.",
+        "heading": "THE DIFFERENCE",
+        "left_card": {
+          "title": "OLD WAY",
+          "body": "Manual cleaning",
+          "color": "#CE93D8",
+          "bg": "#1A0A2E"
+        },
+        "right_card": {
+          "title": "NEW WAY",
+          "body": "Automated cleaning",
+          "color": "#69F0AE",
+          "bg": "#0A1A0A"
+        },
+        "vs_label": "VS",
+        "tagline": "Choose the better way."
+      },
+      {
+        "id": 7,
+        "type": "cta",
+        "start_frame": 1072,
+        "duration_frames": 158,
+        "narration": "Apply Power Query transformations to streamline workflow, Follow for more.",
+        "stop_card": {
+          "title": "STOP MANUAL WORK",
+          "body": "Inefficient tasks",
+          "color": "#EF5350"
+        },
+        "start_card": {
+          "title": "START AUTOMATING",
+          "body": "Faster data",
+          "color": "#69F0AE"
+        },
+        "action_card": {
+          "title": "APPLY POWER QUERY",
+          "body": "Now and streamline",
+          "color": "#F2C811"
+        },
+        "channel_tag": "Follow: Data & AI with Varath"
+      }
+    ]
+  }
+}

@@ -27,9 +27,10 @@ export const Chrome: React.FC<ChromeProps> = ({ accent, episode, channel }) => {
         background: accent, opacity: barIn, zIndex: 20,
       }} />
 
-      {/* Episode label — top-left, well inside safe zone */}
+      {/* Episode label — top-left, clear of 12px accent bar */}
+      {/* top:50 → 22px on mobile screen; matches SAFE.left:80 */}
       <div style={{
-        position: "absolute", top: 28, left: 50,
+        position: "absolute", top: 50, left: 80,
         fontSize: 28, fontWeight: 700, color: "#3D4470",
         opacity: barIn, zIndex: 21, letterSpacing: 2,
         fontFamily: "'Arial Black', Arial, sans-serif",
@@ -37,9 +38,9 @@ export const Chrome: React.FC<ChromeProps> = ({ accent, episode, channel }) => {
         {episode}
       </div>
 
-      {/* Channel name — top-centre to avoid right-side YouTube buttons */}
+      {/* Channel name — top-centre, clear of YouTube right buttons */}
       <div style={{
-        position: "absolute", top: 28, left: 0, right: 0,
+        position: "absolute", top: 50, left: 0, right: 0,
         fontSize: 22, fontWeight: 500, color: "#3D4470",
         opacity: barIn, zIndex: 21,
         fontFamily: "Arial, sans-serif",

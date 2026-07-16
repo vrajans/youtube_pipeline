@@ -6,7 +6,7 @@ Acts as a gate between Agent 2 (Script Generator) and Agent 4 (Slide Generator).
 
 Checks:
   1. Factual accuracy — extracts verifiable claims and web-searches each one
-  2. Word count gate — must be ≤ 130 words total (engine limit for ~60s video)
+  2. Word count gate — must be ≤ 170 words total (155 WPM TTS × 60s = 155 words target)
   3. Hook quality — first narration must hook in ≤ 3 seconds
   4. Slide-narration alignment — each slide narration must match a coherent slide concept
   5. Authenticity — flags speculative/unverified stats presented as facts
@@ -51,8 +51,8 @@ console = Console()
 
 # ── Thresholds ────────────────────────────────────────────────────────────────
 
-MAX_WORDS            = 130    # engine limit for ~60s video
-HOOK_MAX_WORDS       = 25     # first narration: must hook fast
+MAX_WORDS            = 170    # 155 WPM × 60s ≈ 155 words target; 170 gives headroom
+HOOK_MAX_WORDS       = 28     # first narration: must hook fast (up from 25 for richer hooks)
 MIN_HOOK_PUNCH_SCORE = 6      # out of 10
 MIN_ACCURACY_SCORE   = 7      # claim accuracy score below which = FAIL
 MIN_OVERALL_SCORE    = 7      # overall script quality below which = FAIL

@@ -2,7 +2,7 @@ import React from "react";
 import { useCurrentFrame, spring, useVideoConfig, interpolate } from "remotion";
 import { SlideData } from "../types";
 import { AnimatedCard } from "../components/AnimatedCard";
-import { SLIDE_PADDING } from "../safeZone";
+import { SAFE_STYLE } from "../safeZone";
 
 interface Props { slide: SlideData; accent: string; }
 
@@ -17,7 +17,7 @@ export const ImpactSlide: React.FC<Props> = ({ slide, accent }) => {
   const cards = slide.cards ?? [];
 
   return (
-    <div style={{ padding: SLIDE_PADDING, display: "flex", flexDirection: "column" }}>
+    <div style={SAFE_STYLE}>
 
       {/* Heading */}
       <div style={{

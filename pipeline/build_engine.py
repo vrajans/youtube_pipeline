@@ -145,10 +145,11 @@ def build_short(cfg: ShortConfig) -> Path:
     ))
 
     # -- Word budget check ----------------------------------------------------
+    # Target: 140-165 words → ~54-64s at 155 WPM (+5% rate). Hard cap: 170w.
     total_words, est_secs = word_budget_check(cfg.narrations, rate=cfg.rate, target_sec=60.0)
-    ok    = total_words <= 130
+    ok    = total_words <= 170
     color = "green" if ok else "bold yellow"
-    over  = total_words - 130
+    over  = total_words - 170
     warn  = "" if ok else f"  OVER -- trim {over}w"
     console.print(f"  [{color}]Words: {total_words} -> ~{est_secs:.0f}s{warn}[/{color}]")
 
@@ -172,8 +173,8 @@ def build_short(cfg: ShortConfig) -> Path:
         full_narration, combined_audio,
         voice=cfg.voice, rate=cfg.rate, volume=cfg.volume, pitch=cfg.pitch,
     )
-    dur_label = "under 60s" if total_dur <= 60 else str(round(total_dur)) + "s over 60s"
-    dur_icon  = "OK" if total_dur <= 60 else "WARN"
+    dur_label = "under 65s" if total_dur <= 65 else str(round(total_dur)) + "s over 65s"
+    dur_icon  = "OK" if total_dur <= 65 else "WARN"
     console.print(
         f"  [green]OK[/green] Audio: {total_dur:.2f}s | "
         f"{len(boundaries)} word boundaries | "

@@ -77,7 +77,7 @@ class PipelineResult:
         lines = [
             f"Topic     : {self.topic}",
             f"QA        : {'PASS' if self.qa_passed else 'FAIL'}  "
-            f"Score {self.qa_score}/10  Words {self.qa_word_count}/130",
+            f"Score {self.qa_score}/10  Words {self.qa_word_count}/170",
             f"Slides    : {len(self.slides_built)} built",
         ]
         if self.video_path:
@@ -128,6 +128,7 @@ class Orchestrator:
         dry_run:      bool = False,
         slides_only:  bool = False,
         qa_skip:      bool = False,
+        interactive:  bool = False,
     ):
         self.topic        = topic
         self.slide_script = slide_script   # None = use SlideLayoutAgent
@@ -137,6 +138,7 @@ class Orchestrator:
         self.dry_run      = dry_run
         self.slides_only  = slides_only
         self.qa_skip      = qa_skip
+        self.interactive  = interactive
 
     # ── Public ────────────────────────────────────────────────────────────────
 
@@ -167,10 +169,7 @@ class Orchestrator:
             # ── Step 2: Script ────────────────────────────────────────────────
             console.print(Rule("[bold yellow]Step 2  Agent 2 — Script Generation[/bold yellow]"))
             narrations = self._run_script(topic, research_context)
-            word_count = sum(len(n.split()) for n in narrations)
-            console.print(f"  [green]{len(narrations)} narrations generated ({word_count} words)[/green]")
-            for i, n in enumerate(narrations, 1):
-                console.print(f"  [dim]S{i}: {n[:72]}{'…' if len(n)>72 else ''}[/dim]")
+            narrations = self._review_script(topic, narrations, research_context)
 
             # ── Step 3: QA Gate ───────────────────────────────────────────────
             console.print(Rule("[bold yellow]Step 3  Agent 3 — QA Gate[/bold yellow]"))
@@ -192,7 +191,7 @@ class Orchestrator:
                 f"  [bold green]QA PASSED[/bold green]  "
                 f"Score {qa_report.overall_score}/10  "
                 f"Hook {qa_report.hook_score}/10  "
-                f"Words {qa_report.word_count}/130"
+                f"Words {qa_report.word_count}/170"
             )
 
             if self.dry_run:
@@ -292,7 +291,8 @@ class Orchestrator:
 
     def _run_script(self, topic: str, research_context) -> list:
         """
-        Generate exactly 7 Shorts-optimised narrations (100-130 words total).
+        Generate exactly 7 Shorts-optimised narrations (140-165 words total).
+        At +5% TTS rate (155 WPM), 155 words ≈ 60 seconds.
         Uses a direct LLM call with a Shorts-specific prompt instead of the
         long-form script_generator, which targets 60-minute videos.
         """
@@ -310,32 +310,65 @@ class Orchestrator:
             context_block = ""
 
         prompt = f"""You are Agent 2 — Shorts Script Writer for the YouTube channel "Data & AI with Varath".
+Your goal: write a 60-second script that makes someone STOP scrolling, watch to the end, and follow.
 
-Write exactly 7 narrations for a 60-second YouTube Short about: {topic}
+Topic: {topic}
 {context_block}
 
-WORD COUNT RULES (these are MINIMUMS — do not go below them):
-- Slide 1 (Hook):  15–20 words. Bold surprising claim. Must NOT start with "I".
-- Slides 2–5:      15–20 words each. Specific, practical, educational insight.
-- Slide 6:         15–20 words. Clear contrast: old way vs new way, or myth vs reality.
-- Slide 7 (CTA):   12–16 words. Specific action the viewer can do TODAY. End with "Follow for more."
-- TOTAL: 105–130 words. Count carefully. Each slide must feel complete, not telegraphic.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SLIDE 1 — HOOK (20–25 words, CRITICAL)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+The hook decides if the viewer stays. It MUST create tension or curiosity that only the rest
+of the video resolves. Use EXACTLY ONE of these proven formulas:
 
-QUALITY RULES:
-- Be SPECIFIC to the topic. Generic lines like "Your data tells a story" FAIL.
-- Every slide must teach one concrete thing the viewer can use.
-- Hook must name a real problem or surprising fact about the topic.
-- No markdown (**bold**, _italic_). Plain text only.
-- No filler openers ("In this video", "Today we'll", "I've seen").
-- NO statistics, percentages, or specific numbers (e.g. "85% of teams..."). They fail fact-checking. Use observable comparisons instead (e.g. "Most teams...", "Half the time...", "Teams that use X outperform...").
+  COUNTER-INTUITIVE  — "The most popular way to [do X] is actually [bad outcome]. Here is why."
+  PAIN POINT         — "Your [tool/code/report] [bad symptom] because of this one mistake."
+  CURIOSITY GAP      — "Here is what nobody tells you about [topic]. Most people never find this."
+  DIRECT CHALLENGE   — "If you are still [doing old way], stop. There is a much faster approach."
+  NUMBERS            — "[N] [topic] tricks that [specific desirable outcome] in under a minute."
+  SOCIAL PROOF FLIP  — "Senior [role] professionals never [common thing]. Here is what they do instead."
 
-EXAMPLE of correct narrations (for a different topic — SQL Window Functions):
+Hook MUST:
+  ✓ Name the SPECIFIC topic (not "this tool" — say Power BI, DAX, Python, etc.)
+  ✓ Create a knowledge gap the viewer NEEDS to fill
+  ✓ Be 20–25 words (enough to land the tension, not enough to resolve it)
+  ✗ NOT start with "I"
+  ✗ NOT be generic ("Power BI is amazing", "Data is important" — these FAIL)
+  ✗ NO statistics or percentages (they fail fact-checking)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SLIDES 2–5 — BODY (20–25 words each)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Each slide delivers ONE concrete, actionable insight. Think: "what would a senior expert do
+differently here that a beginner doesn't know?" Teach that.
+  ✓ Specific — name the feature, function, pattern, or technique
+  ✓ Useful — viewer can apply it this week
+  ✗ No filler ("In this video", "Today we'll", "As we can see")
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SLIDE 6 — CONTRAST (20–25 words)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Old way vs new way. Make the difference concrete and dramatic.
+  Format: "Old way: [specific painful thing]. New way: [specific better thing]. [outcome]."
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SLIDE 7 — CTA (15–18 words)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+One specific action the viewer can do TODAY. End with "Follow for more."
+  Format: "Try [specific thing] on your next [project/query/report]. You will [outcome]. Follow for more."
+
+WORD COUNT: 140–165 words TOTAL. TTS runs at ~155 WPM — 155 words = exactly 60 seconds. Do not go below 140.
+FORMAT RULES: No markdown. Plain text only. No emojis.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+EXAMPLE (SQL Window Functions — do NOT copy, just learn the style):
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 1. Most SQL developers use GROUP BY for every aggregation. Window functions do the same job without collapsing your rows. Here is why that matters.
 2. A window function runs a calculation across a set of rows related to the current row. The rows stay visible. Your result appears alongside them.
 3. ROW_NUMBER assigns a unique rank per row. RANK allows ties. DENSE_RANK removes gaps after ties. Pick the right one for your use case.
 4. Running totals, moving averages, and lag comparisons all become one-liners with window functions. No self-joins. No subqueries. Just clean SQL.
 5. Most teams still use correlated subqueries for these patterns. Window functions run faster and are easier to read and maintain.
-6. Old way: three nested subqueries to get the previous month's value. New way: LAG function, one line, done in seconds.
+6. Old way: three nested subqueries to get the previous month value. New way: LAG function, one line, done in seconds.
 7. Add one window function to your next query this week. You will never go back. Follow for more SQL tips.
 
 Now write 7 narrations for: {topic}
@@ -370,6 +403,170 @@ Return ONLY 7 numbered lines, no headers, no explanation:
                 f"LLM response:\n{raw[:400]}"
             )
         return narrations[:7]
+
+    def _review_script(self, topic: str, narrations: list, research_context) -> list:
+        """
+        Show generated narrations and optionally loop for human feedback.
+
+        Auto mode (--interactive not set):
+          - Prints narrations in full and continues immediately.
+
+        Interactive mode (--interactive):
+          - Displays narrations with word counts.
+          - Prompts: approve / give feedback / edit a slide / quit.
+          - On feedback: calls LLM again with the feedback baked into the prompt.
+          - Loops up to MAX_REVISIONS times until approved or user quits.
+        """
+        MAX_REVISIONS = 5
+
+        def _print_script(narrations: list):
+            from rich.panel import Panel
+            from rich.text  import Text
+
+            total = sum(len(n.split()) for n in narrations)
+            est_s = round(total / 155 * 60)   # 155 WPM at +5% rate
+
+            body = Text()
+            labels = ["HOOK", "    ", "    ", "    ", "    ", "CTRST", "CTA "]
+            for i, n in enumerate(narrations, 1):
+                wc    = len(n.split())
+                label = labels[i - 1] if i <= len(labels) else "    "
+                # colour-coded: hook=cyan, cta=green, body=white, contrast=yellow
+                if i == 1:
+                    nc = "bold cyan"
+                elif i == 7:
+                    nc = "bold green"
+                elif i == 6:
+                    nc = "bold yellow"
+                else:
+                    nc = "white"
+                body.append(f"S{i} ", style="bold yellow")
+                body.append(f"[{label}] ", style="dim")
+                body.append(f"({wc}w)  ", style="dim")
+                body.append(n, style=nc)
+                body.append("\n")
+                if i < len(narrations):
+                    body.append("\n")
+
+            console.print(Panel(
+                body,
+                title=f"[bold cyan]Generated Script — {total} words (~{est_s}s)[/bold cyan]",
+                border_style="cyan",
+                padding=(1, 2),
+            ))
+
+        _print_script(narrations)
+
+        if not self.interactive:
+            return narrations
+
+        # ── Interactive review loop ───────────────────────────────────────────
+        from .llm_client import chat
+        import re as _re
+
+        for revision in range(MAX_REVISIONS):
+            from rich.rule import Rule
+            console.print(Rule(
+                "[bold green]Script Review[/bold green]  "
+                "[dim]y=approve  e<N>=edit slide  feedback=regenerate  q=quit[/dim]",
+                style="green",
+            ))
+            try:
+                raw_input = input("  > ").strip()
+            except (EOFError, KeyboardInterrupt):
+                console.print("\n  [yellow]Review skipped — using current script.[/yellow]")
+                return narrations
+
+            # Approve
+            if raw_input.lower() in ("y", "yes", "ok", "approve", ""):
+                console.print("  [bold green]Script approved. Continuing...[/bold green]\n")
+                return narrations
+
+            # Quit
+            if raw_input.lower() in ("q", "quit", "exit"):
+                console.print("  [bold red]Pipeline cancelled by user.[/bold red]")
+                raise SystemExit(0)
+
+            # Edit a single slide inline: e2, e3, etc.
+            m = _re.match(r"^e(\d)$", raw_input.lower())
+            if m:
+                idx = int(m.group(1)) - 1
+                if 0 <= idx < len(narrations):
+                    console.print(f"  [dim]Current S{idx+1}:[/dim] {narrations[idx]}")
+                    try:
+                        new_text = input(f"  New S{idx+1}: ").strip()
+                    except (EOFError, KeyboardInterrupt):
+                        new_text = ""
+                    if new_text:
+                        narrations[idx] = new_text
+                        console.print(f"  [green]S{idx+1} updated.[/green]")
+                    _print_script(narrations)
+                    continue
+                else:
+                    console.print(f"  [yellow]Invalid slide number. Use e1–e7.[/yellow]")
+                    continue
+
+            # Feedback → regenerate with LLM
+            feedback = raw_input
+            console.print(f"\n  [cyan]Regenerating with feedback: '{feedback}'...[/cyan]")
+
+            current = "\n".join(f"{i+1}. {n}" for i, n in enumerate(narrations))
+            prompt = f"""You are Agent 2 — Shorts Script Writer for "Data & AI with Varath".
+
+Topic: {topic}
+
+Current script (revision {revision+1}):
+{current}
+
+Creator feedback:
+{feedback}
+
+INSTRUCTIONS:
+- Apply the feedback to improve the script.
+- Keep narrations that are already good; only change what the feedback targets.
+- Return EXACTLY 7 numbered narrations.
+
+WORD COUNT: 140–165 words total. Slide 1: 20–25w. Slides 2–5: 20–25w each. Slide 6: 20–25w. Slide 7: 15–18w.
+
+HOOK RULES (Slide 1):
+- Must create tension or curiosity using one of: counter-intuitive claim, pain point, curiosity gap, direct challenge, numbers, or social proof flip.
+- Must name the specific tool/topic. Must NOT start with "I". NO stats or percentages.
+
+QUALITY RULES:
+- Be SPECIFIC to {topic}. Generic lines ("Data is important") FAIL.
+- NO statistics or percentages — they fail fact-checking.
+- No markdown. Plain text only.
+- Slide 6: "Old way: [x]. New way: [y]." format.
+- Slide 7: End with "Follow for more."
+
+Return ONLY 7 numbered lines:
+1.
+2.
+3.
+4.
+5.
+6.
+7."""
+            raw = chat(prompt, temperature=0.5, max_tokens=800)
+            raw_clean = _re.sub(r"\*\*(.+?)\*\*", r"\1", raw)
+            raw_clean = _re.sub(r"_(.+?)_", r"\1", raw_clean)
+
+            new_narrations = []
+            for line in raw_clean.strip().split("\n"):
+                match = _re.match(r"^\d+[\.\)]\s*(.+)", line.strip())
+                if match:
+                    text = match.group(1).strip()
+                    if len(text) > 10:
+                        new_narrations.append(text)
+
+            if len(new_narrations) >= 5:
+                narrations = new_narrations[:7]
+                _print_script(narrations)
+            else:
+                console.print("  [yellow]Regeneration returned too few narrations — keeping current script.[/yellow]")
+
+        console.print(f"  [yellow]Max revisions ({MAX_REVISIONS}) reached — using current script.[/yellow]")
+        return narrations
 
     def _run_qa(self, topic: str, narrations: list):
         from .qa_agent import QAAgent, ScriptInput
@@ -533,6 +730,7 @@ def run_pipeline(
     dry_run:      bool = False,
     slides_only:  bool = False,
     qa_skip:      bool = False,
+    interactive:  bool = False,
 ) -> PipelineResult:
     """
     Entry point for every video build.
@@ -552,6 +750,7 @@ def run_pipeline(
         topic=topic, slide_script=slide_script,
         series=series, episode=episode, channel=channel,
         dry_run=dry_run, slides_only=slides_only, qa_skip=qa_skip,
+        interactive=interactive,
     ).run()
 
 
@@ -578,6 +777,8 @@ if __name__ == "__main__":
                    help="Build slides but skip TTS and Remotion render")
     p.add_argument("--qa-skip",      action="store_true",
                    help="Skip QA gate and continue to slides/video even on QA failure")
+    p.add_argument("--interactive",  action="store_true",
+                   help="Pause after script generation for human review, feedback, or edits")
     args = p.parse_args()
 
     result = run_pipeline(
@@ -589,5 +790,6 @@ if __name__ == "__main__":
         dry_run      = args.dry_run,
         slides_only  = args.slides_only,
         qa_skip      = args.qa_skip,
+        interactive  = args.interactive,
     )
     sys.exit(0 if result.qa_passed else 1)

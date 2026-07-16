@@ -2,7 +2,7 @@ import React from "react";
 import { useCurrentFrame, spring, useVideoConfig, interpolate } from "remotion";
 import { SlideData } from "../types";
 import { AnimatedArrow } from "../components/AnimatedArrow";
-import { SLIDE_PADDING } from "../safeZone";
+import { SAFE_STYLE } from "../safeZone";
 
 interface Props { slide: SlideData; accent: string; }
 
@@ -14,7 +14,7 @@ export const FlowSlide: React.FC<Props> = ({ slide, accent }) => {
   const steps  = slide.steps ?? [];
 
   return (
-    <div style={{ padding: SLIDE_PADDING, display: "flex", flexDirection: "column" }}>
+    <div style={SAFE_STYLE}>
 
       {/* Heading */}
       <div style={{

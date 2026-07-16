@@ -1,15 +1,26 @@
 """
-pipeline/youtube_metadata.py -- YouTube upload metadata & SEO file generator.
+pipeline/youtube_metadata.py -- Multi-platform upload metadata & SEO generator.
 
-Generates a ready-to-paste metadata file for each video:
-  - Optimised title (hook-first, keyword-rich, <= 100 chars)
-  - Description (hook paragraph, timestamps, hashtags, CTA, links)
-  - Tags (30 SEO-optimised tags, comma-separated)
-  - Pinned comment text
-  - Thumbnail copy suggestions
+Generates ready-to-paste copy for every platform the channel posts on:
 
-Output: output/<Series>_E<N>/youtube_metadata.json
-         output/<Series>_E<N>/youtube_upload.txt   (copy-paste ready)
+  YouTube Shorts
+    * Title        -- hook-first, keyword-rich, <= 100 chars, proven CTR formula
+    * Description  -- first 100 chars = hook (shown in search), bullets, CTA, hashtags
+    * Tags         -- 30 tags: 5 high-competition + 15 mid + 10 long-tail
+    * Pinned comment -- engagement question + playlist plug
+    * Thumbnail copy -- 3-line text overlay suggestion
+
+  Instagram Reels
+    * Caption      -- hook line (shown before "more"), 3 value bullets, CTA
+    * Hashtags     -- 5 targeted (post-2023 strategy: quality > quantity)
+
+  X (Twitter)
+    * Tweet        -- hook + key insight + CTA + 2-3 hashtags (<= 280 chars)
+    * Reply thread -- 3 key takeaways as follow-up replies
+
+Output files:
+    output/<Series>_E<N>/youtube_metadata.json
+    output/<Series>_E<N>/upload_sheet.txt   (single copy-paste file for all platforms)
 """
 from __future__ import annotations
 
@@ -21,270 +32,443 @@ from rich.console import Console
 
 console = Console()
 
+CHANNEL_HANDLE = "@DataAIWithVarath"
+CHANNEL_NAME   = "Data & AI with Varath"
 
-# -- Series hashtag packs -----------------------------------------------------
-_SERIES_HASHTAGS = {
-    "PowerBI":    ["#PowerBI", "#DataAnalytics", "#BusinessIntelligence", "#MicrosoftFabric", "#DataVisualization"],
-    "SQL":        ["#SQL", "#DataEngineering", "#Database", "#DataAnalytics", "#SQLServer"],
-    "Python":     ["#Python", "#PythonProgramming", "#DataScience", "#Coding", "#DataEngineering"],
-    "Fabric":     ["#MicrosoftFabric", "#PowerBI", "#DataEngineering", "#Azure", "#Analytics"],
-    "Azure":      ["#Azure", "#MicrosoftAzure", "#CloudComputing", "#DataEngineering", "#AzureDataFactory"],
-    "Databricks": ["#Databricks", "#ApacheSpark", "#DataEngineering", "#LakeHouse", "#BigData"],
-    "Snowflake":  ["#Snowflake", "#DataWarehouse", "#DataEngineering", "#CloudData", "#Analytics"],
-    "dbt":        ["#dbt", "#DataEngineering", "#Analytics", "#DataTransformation", "#ModernDataStack"],
-    "PySpark":    ["#PySpark", "#ApacheSpark", "#Python", "#BigData", "#DataEngineering"],
-    "LLM":        ["#LLM", "#GenerativeAI", "#AI", "#MachineLearning", "#DataScience"],
-    "LangChain":  ["#LangChain", "#LLM", "#GenerativeAI", "#AI", "#Python"],
-    "LangGraph":  ["#LangGraph", "#LangChain", "#AIAgents", "#LLM", "#GenerativeAI"],
-    "LangSmith":  ["#LangSmith", "#LangChain", "#LLM", "#AIDevTools", "#GenerativeAI"],
-    "S2":         ["#AI", "#DataScience", "#MachineLearning", "#DataEngineering", "#Tech"],
-    "MLOps":      ["#MLOps", "#MachineLearning", "#DataScience", "#DevOps", "#AI"],
-    "DataEng":    ["#DataEngineering", "#ETL", "#DataPipeline", "#BigData", "#Analytics"],
-    "default":    ["#DataScience", "#AI", "#DataEngineering", "#Tech", "#Learning"],
+
+# -- Series hashtag packs (Instagram: 5 targeted) -----------------------------
+_IG_HASHTAGS = {
+    "PowerBI":    ["#PowerBI", "#PowerBITips", "#DataAnalytics", "#MicrosoftPowerBI", "#DataAIWithVarath"],
+    "SQL":        ["#SQL", "#SQLTips", "#DataEngineering", "#DatabaseDesign", "#DataAIWithVarath"],
+    "Python":     ["#Python", "#PythonTips", "#DataScience", "#PythonProgramming", "#DataAIWithVarath"],
+    "Fabric":     ["#MicrosoftFabric", "#FabricTips", "#DataEngineering", "#MicrosoftData", "#DataAIWithVarath"],
+    "Azure":      ["#Azure", "#AzureData", "#CloudData", "#DataEngineering", "#DataAIWithVarath"],
+    "Databricks": ["#Databricks", "#ApacheSpark", "#DataEngineering", "#Lakehouse", "#DataAIWithVarath"],
+    "Snowflake":  ["#Snowflake", "#DataWarehouse", "#CloudAnalytics", "#ModernDataStack", "#DataAIWithVarath"],
+    "dbt":        ["#dbt", "#AnalyticsEngineering", "#DataTransformation", "#ModernDataStack", "#DataAIWithVarath"],
+    "PySpark":    ["#PySpark", "#ApacheSpark", "#BigData", "#DataEngineering", "#DataAIWithVarath"],
+    "LLM":        ["#LLM", "#GenerativeAI", "#AITips", "#MachineLearning", "#DataAIWithVarath"],
+    "LangChain":  ["#LangChain", "#LLMApps", "#GenerativeAI", "#AIEngineering", "#DataAIWithVarath"],
+    "LangGraph":  ["#LangGraph", "#AIAgents", "#LLM", "#AIProgramming", "#DataAIWithVarath"],
+    "LangSmith":  ["#LangSmith", "#LLMOps", "#AIDevTools", "#GenerativeAI", "#DataAIWithVarath"],
+    "MLOps":      ["#MLOps", "#MachineLearning", "#AIEngineering", "#DataScience", "#DataAIWithVarath"],
+    "DataEng":    ["#DataEngineering", "#ETL", "#DataPipeline", "#DataArchitecture", "#DataAIWithVarath"],
+    "S2":         ["#AI", "#DataScience", "#MachineLearning", "#DataEngineering", "#DataAIWithVarath"],
+    "default":    ["#DataScience", "#AI", "#DataEngineering", "#TechTips", "#DataAIWithVarath"],
 }
 
-_GLOBAL_HASHTAGS = ["#Shorts", "#LearnWithMe", "#TechShorts", "#DataAI"]
+# X / Twitter: 2-3 hashtags max (more = algorithmic penalty)
+_X_HASHTAGS = {
+    "PowerBI":    ["#PowerBI", "#DataAnalytics"],
+    "SQL":        ["#SQL", "#DataEngineering"],
+    "Python":     ["#Python", "#DataScience"],
+    "Fabric":     ["#MicrosoftFabric", "#DataEngineering"],
+    "Azure":      ["#Azure", "#CloudData"],
+    "Databricks": ["#Databricks", "#DataEngineering"],
+    "Snowflake":  ["#Snowflake", "#DataWarehouse"],
+    "dbt":        ["#dbt", "#AnalyticsEngineering"],
+    "PySpark":    ["#PySpark", "#BigData"],
+    "LLM":        ["#LLM", "#GenerativeAI"],
+    "LangChain":  ["#LangChain", "#AIEngineering"],
+    "LangGraph":  ["#LangGraph", "#AIAgents"],
+    "LangSmith":  ["#LangSmith", "#LLMOps"],
+    "MLOps":      ["#MLOps", "#MachineLearning"],
+    "DataEng":    ["#DataEngineering", "#ETL"],
+    "S2":         ["#AI", "#DataScience"],
+    "default":    ["#DataScience", "#AI"],
+}
 
+# YouTube: global tags appended to every video
+_YT_GLOBAL_TAGS = [
+    "data and ai with varath", "data ai shorts", "learn data science in 60 seconds",
+    "tech shorts", "data engineering shorts", "ai tutorial short",
+]
 
-def _get_hashtags(series: str) -> list[str]:
-    pack = _SERIES_HASHTAGS.get(series, _SERIES_HASHTAGS["default"])
-    return pack + _GLOBAL_HASHTAGS
-
-
-# -- SEO tag packs per series --------------------------------------------------
-_SERIES_TAGS = {
+# YouTube: per-series tag packs (high-competition -> mid -> long-tail)
+_YT_SERIES_TAGS = {
     "PowerBI": [
-        "power bi tutorial", "power bi for beginners", "power bi dashboard",
-        "microsoft power bi", "data analytics tutorial", "business intelligence",
-        "data visualization", "power bi tips", "learn power bi", "power bi shorts",
+        "power bi", "power bi tutorial", "microsoft power bi", "data analytics", "business intelligence",
+        "power bi for beginners", "power bi tips", "power bi dashboard tutorial",
+        "power bi dax tutorial", "power bi data model", "power bi report design",
+        "learn power bi fast", "power bi shorts", "power bi 2024", "power bi 2025",
+        "power bi tips and tricks for beginners", "how to build a power bi dashboard",
+        "power bi data modeling best practices", "power bi performance optimization",
+        "power bi vs tableau",
     ],
     "SQL": [
-        "sql tutorial", "sql for beginners", "sql query", "learn sql",
-        "database tutorial", "sql tips and tricks", "sql shorts", "data engineering",
-        "sql interview questions", "sql window functions",
+        "sql", "sql tutorial", "learn sql", "sql for beginners", "database tutorial",
+        "sql tips and tricks", "sql query optimization", "sql window functions",
+        "sql interview questions", "sql joins explained",
+        "sql tips for data analysts", "sql shorts", "sql vs nosql",
+        "how to write better sql queries", "sql performance tuning tips",
+        "advanced sql techniques", "sql data engineering", "sql analytics",
+        "sql server tutorial", "postgresql tutorial",
     ],
     "Python": [
-        "python tutorial", "python for beginners", "learn python", "python tips",
-        "python programming", "python shorts", "python data science", "coding tutorial",
-        "python tricks", "programming tutorial",
+        "python", "python tutorial", "python for beginners", "learn python", "python programming",
+        "python tips and tricks", "python data science", "python shorts",
+        "python coding tutorial", "python projects",
+        "python tips for beginners", "python one liners", "python pandas tutorial",
+        "how to learn python fast", "python vs r for data science",
+        "python automation tutorial", "python data engineering",
+        "python machine learning", "python for data analysts", "python productivity",
     ],
     "Fabric": [
-        "microsoft fabric", "fabric tutorial", "microsoft fabric for beginners",
-        "fabric data engineering", "microsoft fabric shorts", "fabric lakehouse",
-        "fabric pipeline", "fabric data factory", "azure data factory", "data engineering",
-    ],
-    "Azure": [
-        "azure tutorial", "microsoft azure", "azure for beginners", "azure data",
-        "azure data factory", "azure synapse", "cloud data engineering", "azure shorts",
-        "azure tips", "cloud computing tutorial",
-    ],
-    "Databricks": [
-        "databricks tutorial", "databricks for beginners", "apache spark",
-        "databricks unity catalog", "databricks lakehouse", "spark tutorial",
-        "data engineering databricks", "databricks shorts", "databricks tips",
-        "big data tutorial",
-    ],
-    "Snowflake": [
-        "snowflake tutorial", "snowflake for beginners", "snowflake data warehouse",
-        "snowflake tips", "cloud data warehouse", "snowflake sql", "data warehouse tutorial",
-        "snowflake shorts", "modern data stack", "analytics engineering",
-    ],
-    "dbt": [
-        "dbt tutorial", "dbt for beginners", "dbt core", "analytics engineering",
-        "dbt cloud", "data transformation", "modern data stack", "dbt tips",
-        "dbt shorts", "sql data modeling",
-    ],
-    "PySpark": [
-        "pyspark tutorial", "pyspark for beginners", "apache spark python",
-        "pyspark dataframe", "big data python", "spark tutorial", "pyspark tips",
-        "data engineering python", "pyspark shorts", "distributed computing",
+        "microsoft fabric", "fabric tutorial", "microsoft fabric 2024",
+        "fabric data engineering", "microsoft data",
+        "microsoft fabric for beginners", "fabric lakehouse", "fabric pipeline",
+        "fabric onelake", "fabric shortcuts",
+        "microsoft fabric vs azure synapse", "microsoft fabric tips",
+        "how to use microsoft fabric", "fabric data warehouse tutorial",
+        "fabric real time analytics", "fabric data factory",
+        "microsoft fabric shorts", "azure data engineering",
+        "microsoft fabric certification", "fabric spark notebook",
     ],
     "LLM": [
-        "llm tutorial", "large language model", "generative ai tutorial",
-        "llm for beginners", "ai tutorial", "chatgpt alternative", "llm tips",
-        "ai shorts", "machine learning tutorial", "natural language processing",
+        "llm tutorial", "large language model", "generative ai", "ai tutorial", "chatgpt alternative",
+        "llm for beginners", "llm tips", "ai shorts", "how llms work", "llm fine tuning tutorial",
+        "build with llms", "llm prompt engineering", "llm applications",
+        "open source llm tutorial", "llm vs gpt",
+        "llm data science", "llm engineering", "ai engineer tutorial",
+        "llm python tutorial", "generative ai for beginners",
     ],
     "LangChain": [
-        "langchain tutorial", "langchain for beginners", "langchain python",
-        "llm application", "generative ai python", "langchain tips", "rag tutorial",
-        "langchain shorts", "ai agent tutorial", "openai langchain",
+        "langchain tutorial", "langchain python", "langchain for beginners", "rag tutorial", "generative ai python",
+        "langchain tips", "langchain 2024", "langchain ai agent",
+        "langchain openai tutorial", "langchain retrieval",
+        "how to build rag with langchain", "langchain vector database",
+        "langchain vs llamaindex", "langchain memory tutorial", "langchain custom tools",
+        "langchain shorts", "llm application development",
+        "langchain chroma tutorial", "langchain pinecone tutorial", "langchain production tips",
     ],
     "LangGraph": [
-        "langgraph tutorial", "langgraph for beginners", "ai agents tutorial",
-        "langgraph python", "multi agent ai", "langchain agents", "langgraph tips",
-        "agentic ai", "langgraph shorts", "llm agents",
-    ],
-    "LangSmith": [
-        "langsmith tutorial", "llm observability", "langsmith for beginners",
-        "llm debugging", "langsmith tips", "ai devops", "langsmith shorts",
-        "llm monitoring", "langchain observability", "ai engineering",
+        "langgraph tutorial", "ai agents tutorial", "langgraph python", "multi agent ai", "agentic ai",
+        "langgraph for beginners", "langgraph tips", "langgraph 2024",
+        "how to build ai agents", "langgraph state machine",
+        "langgraph vs crewai", "langgraph workflow tutorial",
+        "build ai agents with python", "langgraph memory", "autonomous ai agents tutorial",
+        "langgraph shorts", "langchain agents tutorial",
+        "langgraph checkpointing", "ai agent orchestration", "langgraph streaming",
     ],
     "default": [
         "data science tutorial", "ai tutorial", "data engineering tutorial",
-        "machine learning tutorial", "tech shorts", "learn data science",
-        "data analytics tutorial", "programming tutorial", "tech tips", "data tips",
+        "machine learning tutorial", "learn data science",
+        "data science for beginners", "ai for beginners", "tech tutorial",
+        "data science tips", "ai tips and tricks",
+        "how to learn data science fast", "data science career tips",
+        "data engineering best practices", "machine learning tips", "data science shorts",
+        "data and ai tutorial", "data science 2024", "ai 2024",
+        "data engineering 2024", "tech shorts",
     ],
 }
+# Fill missing series with default
+for _k in ["Azure", "Databricks", "Snowflake", "dbt", "PySpark",
+           "LangSmith", "MLOps", "DataEng", "S2"]:
+    if _k not in _YT_SERIES_TAGS:
+        _YT_SERIES_TAGS[_k] = list(_YT_SERIES_TAGS["default"])
 
-_GLOBAL_TAGS = [
-    "data and ai with varath", "varath", "data shorts",
-    "60 second tutorial", "learn in 60 seconds", "tech explained",
-    "data tips", "ai tips", "youtube shorts tutorial",
-]
 
-
-def _get_tags(series: str, topic: str) -> list[str]:
-    series_tags = _SERIES_TAGS.get(series, _SERIES_TAGS["default"])
-    # Add 2-3 topic-specific tags from the topic string
-    topic_words = [w.lower() for w in topic.replace("-", " ").split() if len(w) > 3]
-    topic_tags  = [f"{w} tutorial" for w in topic_words[:2]]
-    all_tags = list(dict.fromkeys(series_tags + topic_tags + _GLOBAL_TAGS))
-    return all_tags[:30]   # YouTube max is ~30 meaningful tags
+def _yt_tags(series: str, topic: str) -> list:
+    base = list(_YT_SERIES_TAGS.get(series, _YT_SERIES_TAGS["default"]))
+    words = [w.lower().strip(".,!?") for w in topic.split() if len(w) > 3]
+    topic_tags = []
+    if len(words) >= 2:
+        topic_tags.append(f"{words[0]} {words[1]}")
+    if words:
+        topic_tags += [f"learn {words[0]}", f"{words[0]} tutorial for beginners"]
+    combined = base + topic_tags + _YT_GLOBAL_TAGS
+    seen, out = set(), []
+    for t in combined:
+        key = t.lower()
+        if key not in seen:
+            seen.add(key)
+            out.append(t)
+    return out[:30]
 
 
 # -- Main generator -----------------------------------------------------------
 
 class YouTubeMetadataGenerator:
     """
-    Generates YouTube upload metadata from pipeline outputs.
-    Called after render completes (or after QA if --dry-run).
+    Generates upload metadata for YouTube, Instagram Reels, and X (Twitter).
+    Called after render completes.
     """
 
-    def __init__(self, series: str = "default", episode: int = 1,
-                 channel: str = "Data & AI with Varath"):
+    def __init__(self, series="default", episode=1, channel=CHANNEL_NAME):
         self.series  = series
         self.episode = episode
         self.channel = channel
 
-    def generate(self, topic: str, narrations: list[str], out_dir: Path) -> Path:
-        """
-        Write youtube_metadata.json and youtube_upload.txt to out_dir.
-        Returns path to the .txt file (copy-paste ready).
-        """
+    def generate(self, topic: str, narrations: list, out_dir: Path) -> Path:
+        """Write youtube_metadata.json + upload_sheet.txt. Returns txt path."""
         from .llm_client import chat
 
-        console.print("  [cyan]Generating YouTube metadata & SEO...[/cyan]")
+        console.print("  [cyan]Generating multi-platform metadata & SEO...[/cyan]")
 
-        title       = self._generate_title(topic, narrations, chat)
-        description = self._generate_description(topic, narrations, chat)
-        tags        = _get_tags(self.series, topic)
-        hashtags    = _get_hashtags(self.series)
-        pinned      = self._generate_pinned_comment(topic, narrations)
+        yt = self._youtube(topic, narrations, chat)
+        ig = self._instagram(topic, narrations, chat)
+        x  = self._twitter(topic, narrations, chat)
 
         metadata = {
             "generated_at": datetime.now().isoformat(timespec="seconds"),
-            "topic":        topic,
-            "series":       self.series,
-            "episode":      self.episode,
-            "title":        title,
-            "description":  description,
-            "tags":         tags,
-            "hashtags":     hashtags,
-            "pinned_comment": pinned,
-            "thumbnail_copy": self._thumbnail_copy(topic, narrations),
+            "topic":   topic,
+            "series":  self.series,
+            "episode": self.episode,
+            "youtube": yt,
+            "instagram": ig,
+            "x": x,
         }
 
         out_dir.mkdir(parents=True, exist_ok=True)
         json_path = out_dir / "youtube_metadata.json"
         json_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
 
-        txt_path = out_dir / "youtube_upload.txt"
-        txt_path.write_text(self._format_upload_text(metadata), encoding="utf-8")
+        txt_path = out_dir / "upload_sheet.txt"
+        txt_path.write_text(self._format_upload_sheet(metadata), encoding="utf-8")
 
-        console.print(f"  [green]YouTube metadata saved:[/green] {txt_path}")
+        console.print(f"  [green]Upload sheet saved:[/green] {txt_path}")
         return txt_path
 
-    # -- LLM helpers -----------------------------------------------------------
+    # -- YouTube --------------------------------------------------------------
 
-    def _generate_title(self, topic: str, narrations: list[str], chat) -> str:
+    def _youtube(self, topic, narrations, chat):
+        return {
+            "title":          self._yt_title(topic, narrations, chat),
+            "description":    self._yt_description(topic, narrations, chat),
+            "tags":           _yt_tags(self.series, topic),
+            "pinned_comment": self._yt_pinned(topic, narrations, chat),
+            "thumbnail_copy": self._yt_thumbnail(topic, narrations, chat),
+        }
+
+    def _yt_title(self, topic, narrations, chat):
         hook = narrations[0] if narrations else topic
+        kw   = self.series if self.series not in ("default", "S2") else topic.split()[0]
         prompt = (
             f"Write ONE YouTube Shorts title for this video.\n\n"
             f"Topic: {topic}\n"
-            f"Hook narration: {hook}\n\n"
-            f"Rules:\n"
-            f"- Max 80 characters\n"
-            f"- Start with a number OR a strong verb OR the topic name\n"
-            f"- Include the series keyword: {self.series if self.series != 'default' else ''}\n"
-            f"- High curiosity / SEO value. No clickbait.\n"
-            f"- No hashtags, no emojis\n"
-            f"- Return ONLY the title text, nothing else"
+            f"Hook: {hook}\n"
+            f"Primary keyword: {kw}  Episode: E{self.episode}\n\n"
+            f"Use exactly one of these proven CTR formulas:\n"
+            f"  A) [Number] [Topic] [Outcome]   e.g. '5 Power BI Tricks That 10x Your Reports'\n"
+            f"  B) Stop [Bad Habit] - Do This Instead\n"
+            f"  C) The [Adjective] [Topic] Secret Nobody Talks About\n"
+            f"  D) Why Your [Thing] [Bad Symptom]\n"
+            f"  E) How [Experts] [Do X] in 60 Seconds\n\n"
+            f"Rules: max 80 chars. Primary keyword in first 3 words. No hashtags. No emojis.\n"
+            f"Return ONLY the title text."
         )
         try:
-            title = chat(prompt, temperature=0.5, max_tokens=80).strip().strip('"')
-            return title[:100]
+            return chat(prompt, temperature=0.6, max_tokens=100).strip().strip('"\'')[:100]
         except Exception:
             return f"{topic} | {self.series} E{self.episode}"
 
-    def _generate_description(self, topic: str, narrations: list[str],
-                               chat) -> str:
-        narration_block = "\n".join(f"{i+1}. {n}" for i, n in enumerate(narrations))
-        hashtag_str     = " ".join(_get_hashtags(self.series))
+    def _yt_description(self, topic, narrations, chat):
+        narr_block = "\n".join(f"{i+1}. {n}" for i, n in enumerate(narrations))
+        yt_ht = " ".join(
+            _IG_HASHTAGS.get(self.series, _IG_HASHTAGS["default"])[:4]
+            + ["#Shorts", "#DataAIWithVarath"]
+        )
         prompt = (
-            f"Write a YouTube Shorts description for this video.\n\n"
-            f"Topic: {topic}\n"
-            f"Channel: {self.channel}\n"
-            f"Series: {self.series}  Episode: {self.episode}\n\n"
-            f"Narrations:\n{narration_block}\n\n"
-            f"Rules:\n"
-            f"- Line 1: one punchy sentence summarising the video (max 120 chars)\n"
-            f"- Line 2: blank\n"
-            f"- Lines 3-6: 3-4 bullet points (use •) of what viewers will learn\n"
-            f"- Line 7: blank\n"
-            f"- Line 8: 'Follow for daily {self.series} tips in 60 seconds.'\n"
-            f"- Line 9: blank\n"
-            f"- Line 10: '{hashtag_str}'\n"
-            f"- No emojis. Plain text only.\n"
-            f"Return ONLY the description, no extra commentary."
+            f"Write a YouTube Shorts description.\n\n"
+            f"Topic: {topic}  |  Channel: {CHANNEL_HANDLE}  |  Series: {self.series} E{self.episode}\n"
+            f"Narrations:\n{narr_block}\n\n"
+            f"STRUCTURE:\n"
+            f"Line 1: Hook sentence <= 100 chars (this shows in YouTube search — make it punchy and specific).\n"
+            f"[blank]\n"
+            f"Lines 3-6: 'What you will learn:' then 3-4 bullets starting with -\n"
+            f"[blank]\n"
+            f"Line 8: 'New {self.series} tip every week. Follow {CHANNEL_HANDLE} to not miss it.'\n"
+            f"[blank]\n"
+            f"Line 10: {yt_ht}\n\n"
+            f"No emojis. Plain text. First line <= 100 chars. Return ONLY the description."
         )
         try:
-            return chat(prompt, temperature=0.4, max_tokens=400).strip()
+            return chat(prompt, temperature=0.4, max_tokens=500).strip()
         except Exception:
-            bullets = "\n".join(f"• {n[:80]}" for n in narrations[:4])
+            bullets = "\n".join(f"- {n[:90]}" for n in narrations[:4])
             return (
-                f"{topic}\n\n"
-                f"{bullets}\n\n"
-                f"Follow for daily {self.series} tips in 60 seconds.\n\n"
-                f"{hashtag_str}"
+                f"{topic} explained in 60 seconds.\n\nWhat you will learn:\n{bullets}\n\n"
+                f"New {self.series} tip every week. Follow {CHANNEL_HANDLE} to not miss it.\n\n{yt_ht}"
             )
 
-    def _generate_pinned_comment(self, topic: str, narrations: list[str]) -> str:
-        cta = narrations[-1] if narrations else "Follow for more."
-        return (
-            f"What part of {topic} do you want to learn next? Drop it below!\n"
-            f"Full playlist coming soon. Follow to not miss it."
+    def _yt_pinned(self, topic, narrations, chat):
+        prompt = (
+            f"Write a pinned YouTube comment for a Shorts video about: {topic}\n\n"
+            f"Ask ONE specific question about the topic that reveals the viewer's experience level.\n"
+            f"End with: 'Episode playlist dropping soon - subscribe to catch every one.'\n"
+            f"Max 2 sentences. No emojis. Return ONLY the comment."
         )
+        try:
+            return chat(prompt, temperature=0.5, max_tokens=120).strip()
+        except Exception:
+            return (
+                f"What part of {topic} trips you up the most? Drop it below.\n"
+                f"Episode playlist dropping soon - subscribe to catch every one."
+            )
 
-    def _thumbnail_copy(self, topic: str, narrations: list[str]) -> dict:
-        """Suggest text for the video thumbnail (3 lines max)."""
-        words = topic.upper().split()
-        line1 = " ".join(words[:3])
-        line2 = " ".join(words[3:6]) if len(words) > 3 else ""
+    def _yt_thumbnail(self, topic, narrations, chat):
+        hook = narrations[0] if narrations else topic
+        prompt = (
+            f"Suggest 3-line thumbnail text for a YouTube Short.\n"
+            f"Topic: {topic}\nHook: {hook}\n\n"
+            f"LINE1: 1-3 words ALL CAPS - the core problem or topic keyword\n"
+            f"LINE2: 3-5 words Title Case - the outcome or benefit\n"
+            f"LINE3: 1-3 words - episode badge like 'E{self.episode}' or 'IN 60 SEC'\n\n"
+            f"Return ONLY: LINE1: ... / LINE2: ... / LINE3: ..."
+        )
+        try:
+            raw  = chat(prompt, temperature=0.5, max_tokens=80).strip()
+            parts = {}
+            for part in raw.replace("\n", " / ").split("/"):
+                if ":" in part:
+                    k, _, v = part.partition(":")
+                    parts[k.strip().upper()] = v.strip()
+            return {
+                "line1": parts.get("LINE1", topic.split()[0].upper()),
+                "line2": parts.get("LINE2", " ".join(topic.split()[1:4]).title()),
+                "line3": parts.get("LINE3", f"E{self.episode}"),
+                "note":  "Accent colour for Line1, white for Line2, badge style for Line3.",
+            }
+        except Exception:
+            words = topic.upper().split()
+            return {
+                "line1": " ".join(words[:2]),
+                "line2": " ".join(words[2:5]),
+                "line3": f"E{self.episode}",
+                "note":  "Accent colour for Line1, white for Line2, badge style for Line3.",
+            }
+
+    # -- Instagram Reels ------------------------------------------------------
+
+    def _instagram(self, topic, narrations, chat):
         return {
-            "line1": line1,
-            "line2": line2,
-            "badge": f"E{self.episode}",
-            "note":  "Use brand accent colour for line1, white for line2.",
+            "caption":  self._ig_caption(topic, narrations, chat),
+            "hashtags": _IG_HASHTAGS.get(self.series, _IG_HASHTAGS["default"]),
         }
 
-    # -- Plain text formatter --------------------------------------------------
+    def _ig_caption(self, topic, narrations, chat):
+        hook     = narrations[0] if narrations else topic
+        ht_str   = " ".join(_IG_HASHTAGS.get(self.series, _IG_HASHTAGS["default"]))
+        prompt = (
+            f"Write an Instagram Reels caption for a video about: {topic}\n"
+            f"Hook narration: {hook}\n"
+            f"Channel: {CHANNEL_HANDLE}\n\n"
+            f"STRUCTURE:\n"
+            f"Line 1: Hook (<= 90 chars, shown before the More button — must stop the scroll).\n"
+            f"         Present tense, specific, creates tension. Do NOT start with 'I'.\n"
+            f"[blank]\n"
+            f"Lines 3-5: 3 key takeaways with arrow bullets (use > symbol)\n"
+            f"           Each <= 70 chars, specific and actionable\n"
+            f"[blank]\n"
+            f"Line 7: 'Save this for your next {self.series} project. Follow {CHANNEL_HANDLE} for weekly tips.'\n"
+            f"[blank]\n"
+            f"Line 9: {ht_str}\n\n"
+            f"No emojis. Plain text. Return ONLY the caption."
+        )
+        try:
+            return chat(prompt, temperature=0.5, max_tokens=400).strip()
+        except Exception:
+            bullets = "\n".join(f"> {n[:70]}" for n in narrations[1:4])
+            return (
+                f"{hook}\n\n{bullets}\n\n"
+                f"Save this for your next {self.series} project. Follow {CHANNEL_HANDLE} for weekly tips.\n\n"
+                f"{ht_str}"
+            )
 
-    def _format_upload_text(self, m: dict) -> str:
-        tags_str     = ", ".join(m["tags"])
-        hashtags_str = " ".join(m["hashtags"])
-        thumb        = m["thumbnail_copy"]
+    # -- X / Twitter ----------------------------------------------------------
+
+    def _twitter(self, topic, narrations, chat):
+        return {
+            "tweet":  self._x_tweet(topic, narrations, chat),
+            "thread": self._x_thread(topic, narrations, chat),
+        }
+
+    def _x_tweet(self, topic, narrations, chat):
+        hook    = narrations[0] if narrations else topic
+        ht_str  = " ".join(_X_HASHTAGS.get(self.series, _X_HASHTAGS["default"]))
+        prompt = (
+            f"Write ONE tweet to promote a 60-second video about: {topic}\n"
+            f"Hook: {hook}\n"
+            f"Use these hashtags: {ht_str}\n\n"
+            f"FORMULA: Bold claim (1 sentence) -> Key insight (1 sentence) -> '60-second breakdown' -> hashtags\n"
+            f"Rules: max 250 chars. No 'I' opener. Present tense. Active voice. 2-3 hashtags max.\n"
+            f"Return ONLY the tweet text (no link)."
+        )
+        try:
+            t = chat(prompt, temperature=0.6, max_tokens=120).strip()
+            for ht in _X_HASHTAGS.get(self.series, _X_HASHTAGS["default"]):
+                if ht not in t:
+                    t = t.rstrip() + f" {ht}"
+            return t[:280]
+        except Exception:
+            return f"{hook[:200]} {ht_str}"
+
+    def _x_thread(self, topic, narrations, chat):
+        body = "\n".join(f"{i+1}. {n}" for i, n in enumerate(narrations[1:6], 1))
+        prompt = (
+            f"Write a 3-tweet reply thread for a video about: {topic}\n\n"
+            f"Video body narrations:\n{body}\n\n"
+            f"Each tweet = one key insight. Plain text. No emojis. Max 240 chars each.\n"
+            f"Format:\nTWEET1: ...\nTWEET2: ...\nTWEET3: ...\n\n"
+            f"Last tweet must end with: 'Follow {CHANNEL_HANDLE} for a new tip every week.'"
+        )
+        try:
+            raw    = chat(prompt, temperature=0.4, max_tokens=350).strip()
+            tweets = []
+            for line in raw.split("\n"):
+                if line.upper().startswith("TWEET"):
+                    _, _, text = line.partition(":")
+                    text = text.strip()
+                    if text:
+                        tweets.append(text[:240])
+            return tweets[:3] if tweets else [n[:200] for n in narrations[1:4]]
+        except Exception:
+            return [n[:200] for n in narrations[1:4]]
+
+    # -- Upload sheet formatter -----------------------------------------------
+
+    def _format_upload_sheet(self, m: dict) -> str:
+        yt     = m["youtube"]
+        ig     = m["instagram"]
+        x      = m["x"]
+        tags   = ", ".join(yt["tags"])
+        thumb  = yt["thumbnail_copy"]
+        ig_ht  = " ".join(ig["hashtags"])
+        thread = "\n".join(
+            f"  Reply {i+1}: {t}" for i, t in enumerate(x.get("thread", []))
+        )
         return (
-            f"=== YOUTUBE UPLOAD SHEET ===\n"
-            f"Generated: {m['generated_at']}\n"
-            f"Series: {m['series']}  Episode: {m['episode']}\n\n"
-            f"--- TITLE ---\n{m['title']}\n\n"
-            f"--- DESCRIPTION ---\n{m['description']}\n\n"
-            f"--- TAGS (paste into YouTube tags field) ---\n{tags_str}\n\n"
-            f"--- HASHTAGS ---\n{hashtags_str}\n\n"
-            f"--- PINNED COMMENT ---\n{m['pinned_comment']}\n\n"
-            f"--- THUMBNAIL COPY ---\n"
-            f"Line 1 (big):   {thumb['line1']}\n"
-            f"Line 2 (small): {thumb['line2']}\n"
-            f"Badge:          {thumb['badge']}\n"
-            f"Note:           {thumb['note']}\n"
+            f"╔══════════════════════════════════════════════════════════╗\n"
+            f"  UPLOAD SHEET  --  {m['series']} E{m['episode']}: {m['topic']}\n"
+            f"  Generated: {m['generated_at']}\n"
+            f"╚══════════════════════════════════════════════════════════╝\n"
+            f"\n"
+            f"━━━━  YOUTUBE SHORTS  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"\n"
+            f"[ TITLE ]\n{yt['title']}\n"
+            f"\n"
+            f"[ DESCRIPTION ]\n{yt['description']}\n"
+            f"\n"
+            f"[ TAGS -- paste into YouTube tags field ]\n{tags}\n"
+            f"\n"
+            f"[ PINNED COMMENT ]\n{yt['pinned_comment']}\n"
+            f"\n"
+            f"[ THUMBNAIL COPY ]\n"
+            f"  Line 1 (BIG):    {thumb['line1']}\n"
+            f"  Line 2 (medium): {thumb['line2']}\n"
+            f"  Badge:           {thumb['line3']}\n"
+            f"  Note:            {thumb['note']}\n"
+            f"\n"
+            f"━━━━  INSTAGRAM REELS  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"\n"
+            f"[ CAPTION ]\n{ig['caption']}\n"
+            f"\n"
+            f"[ HASHTAGS (5 targeted) ]\n{ig_ht}\n"
+            f"\n"
+            f"━━━━  X (TWITTER)  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"\n"
+            f"[ MAIN TWEET -- attach the video ]\n{x['tweet']}\n"
+            f"\n"
+            f"[ REPLY THREAD -- post as replies under main tweet ]\n"
+            f"{thread}\n"
         )

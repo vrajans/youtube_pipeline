@@ -2,7 +2,7 @@ import React from "react";
 import { useCurrentFrame, spring, useVideoConfig, interpolate } from "remotion";
 import { SlideData } from "../types";
 import { Pill } from "../components/Pill";
-import { SLIDE_PADDING } from "../safeZone";
+import { SAFE_STYLE } from "../safeZone";
 
 interface Props { slide: SlideData; accent: string; }
 
@@ -16,7 +16,7 @@ export const HookSlide: React.FC<Props> = ({ slide, accent }) => {
   const tagIn  = spring({ frame: frame-28, fps, config: { damping: 18, stiffness: 100 }, durationInFrames: 16 });
 
   return (
-    <div style={{ padding: SLIDE_PADDING, display: "flex", flexDirection: "column" }}>
+    <div style={SAFE_STYLE}>
 
       {/* Main heading */}
       <div style={{
